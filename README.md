@@ -1,6 +1,6 @@
 # todo
 
-My take at a todo-app with Blood programming language
+My take at a todo-app with [Blood](https://github.com/anomalyco/blood)
 
 ## Build
 
