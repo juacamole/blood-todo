@@ -1,0 +1,6 @@
+.direnv/
+.blood/
+result
+result-*
+/todo
+todo.json

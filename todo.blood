@@ -1,0 +1,54 @@
+namespace todo
+
+@derive(std.Json)
+struct Task {
+    text: str,
+    done: bool,
+}
+
+fn load() -> Vec<Task> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    if !std.sys.Fs.exists("todo.json")? { return [] }
+    std.json.decode<Vec<Task>>(std.sys.Fs.read_text("todo.json")?)?
+}
+
+fn save(tasks: Vec<Task>) needs { std.sys.Fs } fails { std.sys.IoError, std.json.Bad } {
+    std.sys.write_text("todo.json", std.json.format_pretty(std.json.encode(tasks))?)?
+}
+
+fn render(tasks: Vec<Task>) -> str {
+    if tasks.len() == 0 { return "nothing todo\n" }
+    let out = ""
+    for i in 0..tasks.len() {
+        let mark = if tasks[i].done { "x" } else { " " }
+        out.push("${i + 1}. [$mark] ${tasks[i].text}\n")
+    }
+    out
+}
+
+fn pick(args: Vec<str>, tasks: Vec<Task>) -> Option<u64> {
+    if args.len() != 2 { return .None }
+    let n = std.num.parse_u64(args[1]) ?? 0
+    if n == 0 || n > tasks.len() { return .None }
+    .Some(n - 1)
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.NotFound, std.Malformed, std.json.Bad } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let tasks = load()?
+        let cmd = if args.len() == 0 { "list" } else { args[0].clone() }
+        if cmd == "add" && args.len() == 2 {
+            tasks.push(Task { text: args[1].clone(), done: false })
+        } else if cmd == "done" && pick(args, tasks) is .Some(i) {
+            tasks[i].done = true
+        } else if cmd == "rm" && pick(args, tasks) is .Some(i) {
+            tasks.remove(i)?
+        } else if cmd != "list" {
+            std.sys.Stdio.eprintln("usage: todo [list | add TEXT | done N | rm N]")
+            return 1
+        }
+        if cmd != "list" { save(tasks)? }
+        std.sys.Stdio.write_out(render(tasks))?
+        0
+    }
+}
